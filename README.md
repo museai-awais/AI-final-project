@@ -51,7 +51,7 @@ Photo upload → Teachable Machine model (TF.js, in browser)
 
 ## 🔑 Recipe API (optional upgrade)
 
-By default the app uses **TheMealDB** — completely free, no key required. A few vegetables (okra, bitter gourd, bottle gourd, soy beans, turnip) have no recipes in TheMealDB, so they show an empty state.
+By default the app uses **TheMealDB** — completely free, no key required. A few vegetables (okra, cauliflower, bitter gourd, bottle gourd, soy beans, turnip) have no recipes in TheMealDB, so they show an empty state. Ingredient names are matched to TheMealDB's own list — e.g. potato → "potatoes", carrot → "carrots", brinjal → "aubergine", capsicum → "pepper".
 
 For richer results, get a free Spoonacular key at https://spoonacular.com/food-api and paste it in `app.js`:
 

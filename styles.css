@@ -156,7 +156,8 @@ img { max-width: 100%; display: block; }
 .hero-sub { font-size: clamp(16px, 1.6vw, 18.5px); color: #b9c9e2; max-width: 560px; line-height: 1.7; }
 .hero-cta { display: flex; gap: 14px; margin-top: 32px; flex-wrap: wrap; }
 .hero-stats { display: flex; gap: 44px; margin-top: 44px; flex-wrap: wrap; }
-.stat strong { display: block; font-family: var(--font-display); font-size: 34px; font-weight: 800; line-height: 1; color: #fff; }
+.stat { flex-shrink: 0; }
+.stat strong { display: block; font-family: var(--font-display); font-size: 34px; font-weight: 800; line-height: 1; color: #fff; white-space: nowrap; }
 .stat span { display: block; font-size: 13px; color: #9db1cf; font-weight: 600; line-height: 1.4; margin-top: 6px; }
 
 /* Hero visual */

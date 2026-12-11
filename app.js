@@ -18,14 +18,14 @@ const MODEL_METADATA_URL = "model/metadata.json";
 // id MUST match the Teachable Machine class label (lowercase, trimmed).
 // mealdb = TheMealDB ingredient name (verified live); spoon = Spoonacular query.
 const VEGGIES = [
-  { id: "potato",       name: "Potato",            urdu: "Aloo · آلو",            emoji: "🥔", mealdb: "potato",       spoon: "potato" },
+  { id: "potato",       name: "Potato",            urdu: "Aloo · آلو",            emoji: "🥔", mealdb: "potatoes",     spoon: "potato" },
   { id: "bean",         name: "Green Bean",        urdu: "Phali · پھلی",          emoji: "🫘", mealdb: "green beans",  spoon: "green beans" },
   { id: "bitter-gourd", name: "Bitter Gourd",      urdu: "Kareela · کریلا",        emoji: "🥒", mealdb: "bitter gourd", spoon: "bitter gourd" },
   { id: "bottle-gourd", name: "Bottle Gourd",      urdu: "Lauki · لوکی",          emoji: "🍈", mealdb: "bottle gourd", spoon: "bottle gourd" },
   { id: "broccoli",     name: "Broccoli",          urdu: "Broccoli · بروکلی",     emoji: "🥦", mealdb: "broccoli",     spoon: "broccoli" },
   { id: "cabbage",      name: "Cabbage",           urdu: "Band Gobhi · بند گوبھی", emoji: "🥬", mealdb: "cabbage",      spoon: "cabbage" },
   { id: "capsicum",     name: "Capsicum",          urdu: "Shimla Mirch · شملہ مرچ", emoji: "🫑", mealdb: "pepper",     spoon: "bell pepper" },
-  { id: "carrot",       name: "Carrot",            urdu: "Gaajar · گاجر",         emoji: "🥕", mealdb: "carrot",       spoon: "carrot" },
+  { id: "carrot",       name: "Carrot",            urdu: "Gaajar · گاجر",         emoji: "🥕", mealdb: "carrots",      spoon: "carrot" },
   { id: "cauliflower",  name: "Cauliflower",       urdu: "Gobhi · گوبھی",         emoji: "🌸", mealdb: "cauliflower",  spoon: "cauliflower" },
   { id: "radish",       name: "Radish",            urdu: "Mooli · مولی",          emoji: "🍠", mealdb: "radish",       spoon: "radish" },
   { id: "tomato",       name: "Tomato",            urdu: "Tamatar · ٹماٹر",       emoji: "🍅", mealdb: "tomato",       spoon: "tomato" },
@@ -223,7 +223,7 @@ async function runDetection() {
     if (!veg) return alert("Sorry, I could not recognise this vegetable. Try a clearer photo.");
     currentVeggie = veg;
     showResult(veg, Math.round(top.probability * 100),
-      sorted.slice(0, 3).map((p) => ({ name: p.className.trim(), pct: Math.round(p.probability * 100) })));
+      sorted.slice(0, 3).map((p) => ({ name: p.className.trim(), pct: +(p.probability * 100).toFixed(1) })));
   } catch (err) {
     resultLoading.classList.add("hidden");
     resultEmpty.classList.remove("hidden");
@@ -302,15 +302,28 @@ async function fetchFromSpoonacular(veg) {
 // --- Option B: TheMealDB (100% free, no key) ---
 async function fetchFromMealDB(veg) {
   const listRes = await fetch(`https://www.themealdb.com/api/json/v1/1/filter.php?i=${encodeURIComponent(veg.mealdb)}`);
+  if (!listRes.ok) throw new Error("TheMealDB error: " + listRes.status);
   const list = await listRes.json();
-  const meals = (list.meals || []).slice(0, 6);
-  const details = await Promise.all(
+  let meals = list.meals || [];
+  // Fallback: if the ingredient filter finds nothing, try a meal-name search
+  if (!meals.length) {
+    const sRes = await fetch(`https://www.themealdb.com/api/json/v1/1/search.php?s=${encodeURIComponent(veg.mealdb)}`);
+    if (sRes.ok) {
+      const sData = await sRes.json();
+      meals = sData.meals || [];
+    }
+  }
+  meals = meals.slice(0, 6);
+  // allSettled: one failed lookup must not kill the other recipes
+  const settled = await Promise.allSettled(
     meals.map(async (m) => {
       const r = await fetch(`https://www.themealdb.com/api/json/v1/1/lookup.php?i=${m.idMeal}`);
+      if (!r.ok) throw new Error("lookup failed");
       const d = await r.json();
       return d.meals?.[0];
     })
   );
+  const details = settled.filter((s) => s.status === "fulfilled" && s.value).map((s) => s.value);
   return details.filter(Boolean).map((m) => ({
     title: m.strMeal,
     image: m.strMealThumb,
@@ -344,7 +357,7 @@ function renderRecipes(recipes) {
           <span class="tag">${escapeHtml(r.category)}</span>
           <span class="tag amber">${escapeHtml(r.area)}</span>
         </div>
-        <p class="recipe-meta">⏱ ${r.time} &nbsp;·&nbsp; 🛒 ${r.ingredients.length} ingredients</p>
+        <p class="recipe-meta">${r.time !== "—" ? `⏱ ${r.time} &nbsp;·&nbsp; ` : ""}🛒 ${r.ingredients.length} ingredients</p>
         <span class="recipe-link">View full recipe →</span>
       </div>
     </article>`).join("");
@@ -355,7 +368,7 @@ function renderRecipes(recipes) {
 function openModal(r) {
   $("modalImg").src = r.image;
   $("modalTitle").textContent = r.title;
-  $("modalMeta").textContent = `${r.category} · ${r.area} · ⏱ ${r.time}`;
+  $("modalMeta").textContent = `${r.category} · ${r.area}${r.time !== "—" ? ` · ⏱ ${r.time}` : ""}`;
   $("modalIngredients").innerHTML = r.ingredients.map((i) => `<li>${escapeHtml(i)}</li>`).join("") || "<li>No ingredient list available.</li>";
   $("modalInstructions").textContent = r.instructions;
   const src = $("modalSource");
