@@ -1,10 +1,12 @@
 /* ============================================================
    VeggieLens — app.js
+   Pure HTML/CSS/JavaScript — no frameworks.
    Flow: photo -> Teachable Machine model (TensorFlow.js)
          -> vegetable name -> recipe API -> recipe cards
    Recipe APIs:
      1) Spoonacular (free tier, 150 req/day) — set key below
      2) TheMealDB (100% free, no key) — automatic fallback
+   Model: 22 classes trained in Teachable Machine (model/ folder)
    ============================================================ */
 
 // ---------- CONFIG ----------
@@ -13,16 +15,35 @@ const MODEL_URL = "model/model.json";
 const MODEL_METADATA_URL = "model/metadata.json";
 
 // ---------- VEGETABLE DATA ----------
+// id MUST match the Teachable Machine class label (lowercase, trimmed).
+// mealdb = TheMealDB ingredient name (verified live); spoon = Spoonacular query.
 const VEGGIES = [
-  { id: "potato",     name: "Potato",     urdu: "Aloo · آلو",        emoji: "🥔", mealdb: "potato",     spoon: "potato" },
-  { id: "tomato",     name: "Tomato",     urdu: "Tamatar · ٹماٹر",   emoji: "🍅", mealdb: "tomato",     spoon: "tomato" },
-  { id: "onion",      name: "Onion",      urdu: "Pyaaz · پیاز",      emoji: "🧅", mealdb: "onion",      spoon: "onion" },
-  { id: "cauliflower",name: "Cauliflower",urdu: "Gobhi · گوبھی",     emoji: "🥦", mealdb: "cauliflower",spoon: "cauliflower" },
-  { id: "okra",       name: "Okra",       urdu: "Bhindi · بھنڈی",    emoji: "🥒", mealdb: "okra",       spoon: "okra" },
-  { id: "carrot",     name: "Carrot",     urdu: "Gaajar · گاجر",     emoji: "🥕", mealdb: "carrot",     spoon: "carrot" },
-  { id: "capsicum",   name: "Capsicum",   urdu: "Shimla Mirch · شملہ مرچ", emoji: "🫑", mealdb: "pepper", spoon: "bell pepper" },
-  { id: "brinjal",    name: "Brinjal",    urdu: "Baingan · بینگن",    emoji: "🍆", mealdb: "eggplant",   spoon: "eggplant" },
+  { id: "potato",       name: "Potato",            urdu: "Aloo · آلو",            emoji: "🥔", mealdb: "potato",       spoon: "potato" },
+  { id: "bean",         name: "Green Bean",        urdu: "Phali · پھلی",          emoji: "🫘", mealdb: "green beans",  spoon: "green beans" },
+  { id: "bitter-gourd", name: "Bitter Gourd",      urdu: "Kareela · کریلا",        emoji: "🥒", mealdb: "bitter gourd", spoon: "bitter gourd" },
+  { id: "bottle-gourd", name: "Bottle Gourd",      urdu: "Lauki · لوکی",          emoji: "🍈", mealdb: "bottle gourd", spoon: "bottle gourd" },
+  { id: "broccoli",     name: "Broccoli",          urdu: "Broccoli · بروکلی",     emoji: "🥦", mealdb: "broccoli",     spoon: "broccoli" },
+  { id: "cabbage",      name: "Cabbage",           urdu: "Band Gobhi · بند گوبھی", emoji: "🥬", mealdb: "cabbage",      spoon: "cabbage" },
+  { id: "capsicum",     name: "Capsicum",          urdu: "Shimla Mirch · شملہ مرچ", emoji: "🫑", mealdb: "pepper",     spoon: "bell pepper" },
+  { id: "carrot",       name: "Carrot",            urdu: "Gaajar · گاجر",         emoji: "🥕", mealdb: "carrot",       spoon: "carrot" },
+  { id: "cauliflower",  name: "Cauliflower",       urdu: "Gobhi · گوبھی",         emoji: "🌸", mealdb: "cauliflower",  spoon: "cauliflower" },
+  { id: "radish",       name: "Radish",            urdu: "Mooli · مولی",          emoji: "🍠", mealdb: "radish",       spoon: "radish" },
+  { id: "tomato",       name: "Tomato",            urdu: "Tamatar · ٹماٹر",       emoji: "🍅", mealdb: "tomato",       spoon: "tomato" },
+  { id: "onion",        name: "Onion",             urdu: "Pyaaz · پیاز",          emoji: "🧅", mealdb: "onion",        spoon: "onion" },
+  { id: "beetroot",     name: "Beetroot",          urdu: "Chukandar · چقندر",     emoji: "🫜", mealdb: "beetroot",     spoon: "beetroot" },
+  { id: "chilli pepper",name: "Chilli Pepper",     urdu: "Lal Mirch · لال مرچ",   emoji: "🌶️", mealdb: "chilli",      spoon: "chili pepper" },
+  { id: "eggplant",     name: "Eggplant",          urdu: "Baingan · بینگن",        emoji: "🍆", mealdb: "aubergine",    spoon: "eggplant" },
+  { id: "garlic",       name: "Garlic",            urdu: "Lehsan · لہسن",         emoji: "🧄", mealdb: "garlic",       spoon: "garlic" },
+  { id: "ginger",       name: "Ginger",            urdu: "Adrak · ادرک",          emoji: "🫚", mealdb: "ginger",       spoon: "ginger" },
+  { id: "soy beans",    name: "Soy Beans",         urdu: "Soya Bean · سویا بین",   emoji: "🫛", mealdb: "soy beans",    spoon: "soy beans" },
+  { id: "spinach",      name: "Spinach",           urdu: "Palak · پالک",          emoji: "🌿", mealdb: "spinach",      spoon: "spinach" },
+  { id: "turnip",       name: "Turnip",            urdu: "Shaljam · شلجم",        emoji: "🌰", mealdb: "turnip",       spoon: "turnip" },
+  { id: "pumpkin",      name: "Pumpkin",           urdu: "Kaddu · کدو",           emoji: "🎃", mealdb: "pumpkin",      spoon: "pumpkin" },
+  { id: "ladyfinger",   name: "Ladyfinger (Okra)", urdu: "Bhindi · بھنڈی",        emoji: "🌱", mealdb: "okra",         spoon: "okra" },
 ];
+
+// Popular chips shown under the detector (subset of VEGGIES).
+const POPULAR_IDS = ["potato", "tomato", "onion", "ladyfinger", "carrot", "cauliflower", "capsicum", "eggplant"];
 
 // ---------- DOM ----------
 const $ = (id) => document.getElementById(id);
@@ -44,8 +65,62 @@ init();
 async function init() {
   populateManualSelect();
   buildChips();
+  buildVeggieGrid();
   wireUploadEvents();
+  initNavbar();
+  initReveal();
+  initCounters();
   await loadModel(); // tries model/ folder; falls back to demo mode silently
+}
+
+// ---------- UI: NAVBAR / REVEAL / COUNTERS ----------
+function initNavbar() {
+  const nav = $("navbar");
+  const onScroll = () => nav.classList.toggle("scrolled", window.scrollY > 24);
+  window.addEventListener("scroll", onScroll, { passive: true });
+  onScroll();
+}
+
+function initReveal() {
+  const items = document.querySelectorAll(".reveal");
+  if (!("IntersectionObserver" in window)) {
+    items.forEach((el) => el.classList.add("visible"));
+    return;
+  }
+  const observer = new IntersectionObserver((entries) => {
+    entries.forEach((entry) => {
+      if (entry.isIntersecting) {
+        entry.target.classList.add("visible");
+        observer.unobserve(entry.target);
+      }
+    });
+  }, { threshold: 0.12 });
+  items.forEach((el) => observer.observe(el));
+}
+
+function initCounters() {
+  const counters = document.querySelectorAll(".counter");
+  if (!("IntersectionObserver" in window)) {
+    counters.forEach((el) => { el.textContent = el.dataset.count; });
+    return;
+  }
+  const observer = new IntersectionObserver((entries) => {
+    entries.forEach((entry) => {
+      if (!entry.isIntersecting) return;
+      const el = entry.target;
+      observer.unobserve(el);
+      const target = +el.dataset.count;
+      const duration = 1200;
+      const start = performance.now();
+      const tick = (now) => {
+        const p = Math.min((now - start) / duration, 1);
+        el.textContent = Math.round(target * (1 - Math.pow(1 - p, 3)));
+        if (p < 1) requestAnimationFrame(tick);
+      };
+      requestAnimationFrame(tick);
+    });
+  }, { threshold: 0.6 });
+  counters.forEach((el) => observer.observe(el));
 }
 
 // ---------- 1) LOAD TEACHABLE MACHINE MODEL ----------
@@ -68,7 +143,7 @@ function wireUploadEvents() {
   $("browseBtn").addEventListener("click", (e) => { e.stopPropagation(); fileInput.click(); });
   $("cameraBtn").addEventListener("click", (e) => { e.stopPropagation(); cameraInput.click(); });
   dropZone.addEventListener("click", () => fileInput.click());
-  dropZone.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") fileInput.click(); });
+  dropZone.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); fileInput.click(); } });
   fileInput.addEventListener("change", (e) => handleFile(e.target.files[0]));
   cameraInput.addEventListener("change", (e) => handleFile(e.target.files[0]));
 
@@ -141,13 +216,14 @@ async function runDetection() {
     const predictions = await model.predict(uploadedImage);
     const sorted = [...predictions].sort((a, b) => b.probability - a.probability);
     const top = sorted[0];
-    const veg = VEGGIES.find((v) => v.id.toLowerCase() === top.className.toLowerCase().trim())
-             || VEGGIES.find((v) => top.className.toLowerCase().includes(v.id));
+    const label = top.className.toLowerCase().trim();
+    const veg = VEGGIES.find((v) => v.id === label)
+             || VEGGIES.find((v) => label.includes(v.id));
     resultLoading.classList.add("hidden");
     if (!veg) return alert("Sorry, I could not recognise this vegetable. Try a clearer photo.");
     currentVeggie = veg;
     showResult(veg, Math.round(top.probability * 100),
-      sorted.slice(0, 3).map((p) => ({ name: p.className, pct: Math.round(p.probability * 100) })));
+      sorted.slice(0, 3).map((p) => ({ name: p.className.trim(), pct: Math.round(p.probability * 100) })));
   } catch (err) {
     resultLoading.classList.add("hidden");
     resultEmpty.classList.remove("hidden");
@@ -304,15 +380,30 @@ function populateManualSelect() {
 }
 
 function buildChips() {
-  $("veggieChips").innerHTML = VEGGIES.map((v) =>
+  const popular = POPULAR_IDS.map((id) => VEGGIES.find((v) => v.id === id)).filter(Boolean);
+  $("veggieChips").innerHTML = popular.map((v) =>
     `<button class="chip" data-veg="${v.id}">${v.emoji} ${v.name}</button>`).join("");
   document.querySelectorAll("#veggieChips .chip").forEach((chip) =>
-    chip.addEventListener("click", () => {
-      const veg = VEGGIES.find((v) => v.id === chip.dataset.veg);
-      currentVeggie = veg;
-      showResult(veg, 100, []);
-      fetchRecipes(veg);
-    }));
+    chip.addEventListener("click", () => selectVeggie(chip.dataset.veg)));
+}
+
+function buildVeggieGrid() {
+  $("veggieGrid").innerHTML = VEGGIES.map((v) => `
+    <button class="veggie-card" data-veg="${v.id}">
+      <span class="veggie-emoji" aria-hidden="true">${v.emoji}</span>
+      <strong>${v.name}</strong>
+      <span>${v.urdu}</span>
+    </button>`).join("");
+  document.querySelectorAll("#veggieGrid .veggie-card").forEach((card) =>
+    card.addEventListener("click", () => selectVeggie(card.dataset.veg)));
+}
+
+function selectVeggie(id) {
+  const veg = VEGGIES.find((v) => v.id === id);
+  if (!veg) return;
+  currentVeggie = veg;
+  showResult(veg, 100, []);
+  fetchRecipes(veg);
 }
 
 function escapeHtml(s) {
