@@ -303,6 +303,17 @@
     </div>
   </div>
 
+  <!-- ============ ERROR POPUP ============ -->
+  <div id="errorModal" class="modal hidden" role="alertdialog" aria-modal="true" aria-labelledby="errorTitle">
+    <div class="modal-backdrop" id="errorBackdrop"></div>
+    <div class="modal-box error-box">
+      <div class="error-icon" aria-hidden="true">⚠️</div>
+      <h3 id="errorTitle">Something went wrong</h3>
+      <p id="errorMessage"></p>
+      <button id="errorClose" class="btn btn-primary btn-sm">OK, got it</button>
+    </div>
+  </div>
+
   <footer class="footer">
     <div class="footer-inner">
       <a class="logo" href="#top" aria-label="VeggieLens home">

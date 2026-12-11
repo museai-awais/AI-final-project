@@ -130,6 +130,21 @@ function initCounters() {
   counters.forEach((el) => observer.observe(el));
 }
 
+// ---------- ERROR POPUP (in-page, always visible — never a native alert) ----------
+function showError(title, message) {
+  $("errorTitle").textContent = title;
+  $("errorMessage").textContent = message;
+  $("errorModal").classList.remove("hidden");
+  document.body.style.overflow = "hidden";
+}
+function closeError() {
+  $("errorModal").classList.add("hidden");
+  document.body.style.overflow = "";
+}
+$("errorClose").addEventListener("click", closeError);
+$("errorBackdrop").addEventListener("click", closeError);
+document.addEventListener("keydown", (e) => { if (e.key === "Escape") { closeError(); closeModal(); } });
+
 // ---------- 1) LOAD TEACHABLE MACHINE MODEL ----------
 async function loadModel() {
   try {
@@ -172,7 +187,7 @@ function wireUploadEvents() {
   $("getRecipesBtn").addEventListener("click", () => currentVeggie && fetchRecipes(currentVeggie));
   $("manualBtn").addEventListener("click", () => {
     const veg = VEGGIES.find((v) => v.id === $("manualSelect").value);
-    if (!veg) return alert("Please select a vegetable first.");
+    if (!veg) return showError("Select a vegetable", "Please select a vegetable first.");
     showResult(veg, 100, []);
     currentVeggie = veg;
     fetchRecipes(veg);
@@ -182,7 +197,7 @@ function wireUploadEvents() {
 // ---------- 2b) LIVE CAMERA (in-browser webcam) ----------
 async function startCamera() {
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-    return alert("Camera is not supported in this browser.\n\nPlease use Chrome, Edge or Firefox, or upload a photo from the gallery instead.");
+    return showError("Camera not supported", "Camera is not supported in this browser.\nPlease use Chrome, Edge or Firefox, or upload a photo from the gallery instead.");
   }
   try {
     cameraStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" }, audio: false });
@@ -195,7 +210,8 @@ async function startCamera() {
     resetBtn.disabled = false;
   } catch (err) {
     stopCamera();
-    alert(cameraErrorMessage(err)); // show the REAL error, not a generic one
+    const e = cameraError(err); // show the REAL error, not a generic one
+    showError(e.title, e.message);
   }
 }
 
@@ -227,24 +243,24 @@ function capturePhoto() {
 }
 
 // Real, specific camera error messages (shown in the popup)
-function cameraErrorMessage(err) {
+function cameraError(err) {
   switch (err && err.name) {
     case "NotAllowedError":
     case "PermissionDeniedError":
-      return "Camera permission denied.\n\nClick the lock icon in the address bar → Camera → Allow, then reload the page and try again.";
+      return { title: "Camera permission denied", message: "Click the lock icon in the address bar → Camera → Allow, then reload the page and try again." };
     case "NotFoundError":
     case "OverconstrainedError":
-      return "No camera found on this device.\n\nPlease upload a photo from the gallery instead.";
+      return { title: "No camera found", message: "No camera was found on this device.\nPlease upload a photo from the gallery instead." };
     case "NotReadableError":
     case "AbortError":
-      return "Camera is busy or could not start.\n\nClose other apps using the camera (Zoom, Teams, etc.) and try again.";
+      return { title: "Camera is busy", message: "The camera could not start.\nClose other apps using the camera (Zoom, Teams, etc.) and try again." };
     default:
-      return "Camera could not start.\n\nError: " + (err && err.message ? err.message : err);
+      return { title: "Camera could not start", message: "Error: " + (err && err.message ? err.message : err) };
   }
 }
 
 function handleFile(file) {
-  if (!file || !file.type.startsWith("image/")) return alert("Please upload an image file (JPG/PNG).");
+  if (!file || !file.type.startsWith("image/")) return showError("Not an image", "Please upload an image file (JPG/PNG).");
   const reader = new FileReader();
   reader.onload = (e) => {
     previewImg.src = e.target.result;
@@ -286,7 +302,7 @@ async function runDetection() {
   if (!modelReady) {
     resultLoading.classList.add("hidden");
     resultEmpty.classList.remove("hidden");
-    alert("AI model is not trained yet!\n\nTrain it in Teachable Machine and put the files in the model/ folder (see model/README.md).\n\nFor now, pick the vegetable manually from the dropdown below.");
+    showError("AI model is not trained yet", "Train it in Teachable Machine and put the files in the model/ folder (see model/README.md).\nFor now, pick the vegetable manually from the dropdown below.");
     $("manualSelect").focus();
     return;
   }
@@ -301,21 +317,22 @@ async function runDetection() {
     if (top.probability < MIN_CONFIDENCE) {
       resultLoading.classList.add("hidden");
       resultEmpty.classList.remove("hidden");
-      return alert(
-        `AI is not sure about this photo.\n\nBest match: ${top.className.trim()} — only ${topPct}% confidence (needs at least ${Math.round(MIN_CONFIDENCE * 100)}%).\n\nPlease try a clearer, well-lit photo of ONE vegetable, filling most of the frame.`
+      return showError(
+        "AI is not sure about this photo",
+        `Best match: ${top.className.trim()} — only ${topPct}% confidence (needs at least ${Math.round(MIN_CONFIDENCE * 100)}%).\nPlease try a clearer, well-lit photo of ONE vegetable, filling most of the frame.`
       );
     }
     const veg = VEGGIES.find((v) => v.id === label)
              || VEGGIES.find((v) => label.includes(v.id));
     resultLoading.classList.add("hidden");
-    if (!veg) return alert("Sorry, I could not recognise this vegetable. Try a clearer photo.");
+    if (!veg) return showError("Could not recognise", "Sorry, I could not recognise this vegetable. Try a clearer photo.");
     currentVeggie = veg;
     showResult(veg, Math.round(top.probability * 100),
       sorted.slice(0, 3).map((p) => ({ name: p.className.trim(), pct: +(p.probability * 100).toFixed(1) })));
   } catch (err) {
     resultLoading.classList.add("hidden");
     resultEmpty.classList.remove("hidden");
-    alert("Detection failed. Please try again with another photo.");
+    showError("Detection failed", "Something went wrong while analysing the photo. Please try again with another photo.");
     console.error(err);
   }
 }
@@ -471,7 +488,6 @@ function closeModal() {
 }
 $("modalClose").addEventListener("click", closeModal);
 $("modalBackdrop").addEventListener("click", closeModal);
-document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeModal(); });
 
 // ---------- HELPERS ----------
 function populateManualSelect() {

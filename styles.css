@@ -436,6 +436,15 @@ img { max-width: 100%; display: block; }
 .modal-instructions { font-size: 15px; color: #44403c; white-space: pre-line; }
 .modal-content .btn { margin-top: 20px; }
 
+/* ---------- Error popup ---------- */
+.error-box { max-width: 460px; text-align: center; padding: 38px 30px 30px; }
+.error-icon { font-size: 48px; margin-bottom: 8px; }
+.error-box h3 { font-family: var(--font-display); font-size: 22px; color: var(--navy); margin-bottom: 8px; }
+.error-box p { color: var(--muted); font-size: 15px; white-space: pre-line; margin-bottom: 22px; line-height: 1.65; }
+
+/* Anchor sections must not hide under the sticky navbar */
+[id] { scroll-margin-top: 96px; }
+
 /* ---------- Footer ---------- */
 .footer { background: var(--navy); color: #c6d4ea; padding: 56px 24px 48px; }
 .footer-inner { max-width: 1180px; margin: 0 auto; text-align: center; }
