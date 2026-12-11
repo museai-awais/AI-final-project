@@ -101,7 +101,7 @@ function initReveal() {
 function initCounters() {
   const counters = document.querySelectorAll(".counter");
   if (!("IntersectionObserver" in window)) {
-    counters.forEach((el) => { el.textContent = el.dataset.count; });
+    counters.forEach((el) => { el.textContent = (el.dataset.prefix || "") + el.dataset.count + (el.dataset.suffix || ""); });
     return;
   }
   const observer = new IntersectionObserver((entries) => {
@@ -110,11 +110,13 @@ function initCounters() {
       const el = entry.target;
       observer.unobserve(el);
       const target = +el.dataset.count;
+      const prefix = el.dataset.prefix || "";
+      const suffix = el.dataset.suffix || "";
       const duration = 1200;
       const start = performance.now();
       const tick = (now) => {
         const p = Math.min((now - start) / duration, 1);
-        el.textContent = Math.round(target * (1 - Math.pow(1 - p, 3)));
+        el.textContent = prefix + Math.round(target * (1 - Math.pow(1 - p, 3))) + suffix;
         if (p < 1) requestAnimationFrame(tick);
       };
       requestAnimationFrame(tick);
