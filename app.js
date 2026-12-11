@@ -13,6 +13,9 @@
 const SPOONACULAR_API_KEY = ""; // <-- paste your free key here (spoonacular.com/food-api). Empty = TheMealDB is used.
 const MODEL_URL = "model/model.json";
 const MODEL_METADATA_URL = "model/metadata.json";
+// If the AI's best guess is below this confidence, it is NOT shown as a
+// result — an error popup is shown instead (no random low-confidence guess).
+const MIN_CONFIDENCE = 0.6; // 60%
 
 // ---------- VEGETABLE DATA ----------
 // id MUST match the Teachable Machine class label (lowercase, trimmed).
@@ -49,6 +52,7 @@ const POPULAR_IDS = ["potato", "tomato", "onion", "ladyfinger", "carrot", "cauli
 const $ = (id) => document.getElementById(id);
 const dropZone = $("dropZone"), fileInput = $("fileInput"), cameraInput = $("cameraInput");
 const previewImg = $("previewImg"), dropEmpty = $("dropEmpty");
+const cameraView = $("cameraView"), cameraPreview = $("cameraPreview");
 const detectBtn = $("detectBtn"), resetBtn = $("resetBtn");
 const resultEmpty = $("resultEmpty"), resultLoading = $("resultLoading"), resultBody = $("resultBody");
 const recipesGrid = $("recipesGrid"), recipesLoading = $("recipesLoading"), recipesEmpty = $("recipesEmpty");
@@ -58,6 +62,7 @@ let model = null;          // Teachable Machine model (null = demo mode)
 let modelReady = false;
 let uploadedImage = null;  // HTMLImageElement of uploaded photo
 let currentVeggie = null;
+let cameraStream = null;   // live webcam MediaStream (null when camera is off)
 
 // ---------- INIT ----------
 init();
@@ -144,7 +149,14 @@ async function loadModel() {
 function wireUploadEvents() {
   $("browseBtn").addEventListener("click", (e) => { e.stopPropagation(); fileInput.click(); });
   $("cameraBtn").addEventListener("click", (e) => { e.stopPropagation(); cameraInput.click(); });
-  dropZone.addEventListener("click", () => fileInput.click());
+  $("liveCamBtn").addEventListener("click", (e) => { e.stopPropagation(); startCamera(); });
+  $("captureBtn").addEventListener("click", (e) => { e.stopPropagation(); capturePhoto(); });
+  $("stopCamBtn").addEventListener("click", (e) => { e.stopPropagation(); stopCamera(); });
+  dropZone.addEventListener("click", (e) => {
+    // Don't open the file picker when the camera is open or a button was clicked
+    if (e.target.closest("button") || !cameraView.classList.contains("hidden")) return;
+    fileInput.click();
+  });
   dropZone.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); fileInput.click(); } });
   fileInput.addEventListener("change", (e) => handleFile(e.target.files[0]));
   cameraInput.addEventListener("change", (e) => handleFile(e.target.files[0]));
@@ -167,6 +179,70 @@ function wireUploadEvents() {
   });
 }
 
+// ---------- 2b) LIVE CAMERA (in-browser webcam) ----------
+async function startCamera() {
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    return alert("Camera is not supported in this browser.\n\nPlease use Chrome, Edge or Firefox, or upload a photo from the gallery instead.");
+  }
+  try {
+    cameraStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" }, audio: false });
+    cameraPreview.srcObject = cameraStream;
+    await cameraPreview.play();
+    dropEmpty.classList.add("hidden");
+    previewImg.classList.add("hidden");
+    cameraView.classList.remove("hidden");
+    detectBtn.disabled = true;
+    resetBtn.disabled = false;
+  } catch (err) {
+    stopCamera();
+    alert(cameraErrorMessage(err)); // show the REAL error, not a generic one
+  }
+}
+
+function stopCamera() {
+  if (cameraStream) {
+    cameraStream.getTracks().forEach((t) => t.stop());
+    cameraStream = null;
+  }
+  cameraPreview.srcObject = null;
+  cameraView.classList.add("hidden");
+  if (!previewImg.src) dropEmpty.classList.remove("hidden");
+}
+
+function capturePhoto() {
+  if (!cameraStream || !cameraPreview.videoWidth) return;
+  const canvas = document.createElement("canvas");
+  canvas.width = cameraPreview.videoWidth;
+  canvas.height = cameraPreview.videoHeight;
+  canvas.getContext("2d").drawImage(cameraPreview, 0, 0);
+  const dataUrl = canvas.toDataURL("image/jpeg", 0.92);
+  stopCamera();
+  previewImg.src = dataUrl;
+  previewImg.classList.remove("hidden");
+  dropEmpty.classList.add("hidden");
+  uploadedImage = new Image();
+  uploadedImage.src = dataUrl;
+  detectBtn.disabled = false;
+  resetBtn.disabled = false;
+}
+
+// Real, specific camera error messages (shown in the popup)
+function cameraErrorMessage(err) {
+  switch (err && err.name) {
+    case "NotAllowedError":
+    case "PermissionDeniedError":
+      return "Camera permission denied.\n\nClick the lock icon in the address bar → Camera → Allow, then reload the page and try again.";
+    case "NotFoundError":
+    case "OverconstrainedError":
+      return "No camera found on this device.\n\nPlease upload a photo from the gallery instead.";
+    case "NotReadableError":
+    case "AbortError":
+      return "Camera is busy or could not start.\n\nClose other apps using the camera (Zoom, Teams, etc.) and try again.";
+    default:
+      return "Camera could not start.\n\nError: " + (err && err.message ? err.message : err);
+  }
+}
+
 function handleFile(file) {
   if (!file || !file.type.startsWith("image/")) return alert("Please upload an image file (JPG/PNG).");
   const reader = new FileReader();
@@ -184,6 +260,7 @@ function handleFile(file) {
 }
 
 function resetAll() {
+  stopCamera();
   previewImg.src = "";
   previewImg.classList.add("hidden");
   dropEmpty.classList.remove("hidden");
@@ -219,6 +296,15 @@ async function runDetection() {
     const sorted = [...predictions].sort((a, b) => b.probability - a.probability);
     const top = sorted[0];
     const label = top.className.toLowerCase().trim();
+    const topPct = Math.round(top.probability * 100);
+    // No clear match: show the REAL error in a popup, never a random guess
+    if (top.probability < MIN_CONFIDENCE) {
+      resultLoading.classList.add("hidden");
+      resultEmpty.classList.remove("hidden");
+      return alert(
+        `AI is not sure about this photo.\n\nBest match: ${top.className.trim()} — only ${topPct}% confidence (needs at least ${Math.round(MIN_CONFIDENCE * 100)}%).\n\nPlease try a clearer, well-lit photo of ONE vegetable, filling most of the frame.`
+      );
+    }
     const veg = VEGGIES.find((v) => v.id === label)
              || VEGGIES.find((v) => label.includes(v.id));
     resultLoading.classList.add("hidden");

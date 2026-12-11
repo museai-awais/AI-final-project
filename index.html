@@ -152,7 +152,15 @@
               <p class="drop-sub">or</p>
               <button type="button" class="btn btn-primary btn-sm" id="browseBtn">Choose from Gallery</button>
               <button type="button" class="btn btn-ghost btn-sm" id="cameraBtn">📸 Use Camera</button>
+              <button type="button" class="btn btn-dark btn-sm" id="liveCamBtn">📹 Live Camera</button>
               <p class="drop-hint">JPG / PNG — clear photo, good light, one vegetable</p>
+            </div>
+            <div id="cameraView" class="camera-view hidden">
+              <video id="cameraPreview" autoplay playsinline muted></video>
+              <div class="camera-actions">
+                <button type="button" class="btn btn-primary btn-sm" id="captureBtn">📸 Capture Photo</button>
+                <button type="button" class="btn btn-ghost btn-sm" id="stopCamBtn">✕ Cancel</button>
+              </div>
             </div>
             <img id="previewImg" class="preview-img hidden" alt="Uploaded vegetable preview" />
             <input type="file" id="fileInput" accept="image/*" hidden />
