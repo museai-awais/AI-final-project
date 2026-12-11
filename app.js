@@ -45,9 +45,6 @@ const VEGGIES = [
   { id: "ladyfinger",   name: "Ladyfinger (Okra)", urdu: "Bhindi · بھنڈی",        emoji: "🌱", mealdb: "okra",         spoon: "okra" },
 ];
 
-// Popular chips shown under the detector (subset of VEGGIES).
-const POPULAR_IDS = ["potato", "tomato", "onion", "ladyfinger", "carrot", "cauliflower", "capsicum", "eggplant"];
-
 // ---------- DOM ----------
 const $ = (id) => document.getElementById(id);
 const dropZone = $("dropZone"), fileInput = $("fileInput"), cameraInput = $("cameraInput");
@@ -69,7 +66,6 @@ init();
 
 async function init() {
   populateManualSelect();
-  buildChips();
   buildVeggieGrid();
   wireUploadEvents();
   initNavbar();
@@ -494,14 +490,6 @@ function populateManualSelect() {
   $("manualSelect").innerHTML =
     `<option value="">— Select vegetable —</option>` +
     VEGGIES.map((v) => `<option value="${v.id}">${v.emoji} ${v.name} (${v.urdu})</option>`).join("");
-}
-
-function buildChips() {
-  const popular = POPULAR_IDS.map((id) => VEGGIES.find((v) => v.id === id)).filter(Boolean);
-  $("veggieChips").innerHTML = popular.map((v) =>
-    `<button class="chip" data-veg="${v.id}">${v.emoji} ${v.name}</button>`).join("");
-  document.querySelectorAll("#veggieChips .chip").forEach((chip) =>
-    chip.addEventListener("click", () => selectVeggie(chip.dataset.veg)));
 }
 
 function buildVeggieGrid() {
