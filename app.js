@@ -1,0 +1,322 @@
+/* ============================================================
+   VeggieLens — app.js
+   Flow: photo -> Teachable Machine model (TensorFlow.js)
+         -> vegetable name -> recipe API -> recipe cards
+   Recipe APIs:
+     1) Spoonacular (free tier, 150 req/day) — set key below
+     2) TheMealDB (100% free, no key) — automatic fallback
+   ============================================================ */
+
+// ---------- CONFIG ----------
+const SPOONACULAR_API_KEY = ""; // <-- paste your free key here (spoonacular.com/food-api). Empty = TheMealDB is used.
+const MODEL_URL = "model/model.json";
+const MODEL_METADATA_URL = "model/metadata.json";
+
+// ---------- VEGETABLE DATA ----------
+const VEGGIES = [
+  { id: "potato",     name: "Potato",     urdu: "Aloo · آلو",        emoji: "🥔", mealdb: "potato",     spoon: "potato" },
+  { id: "tomato",     name: "Tomato",     urdu: "Tamatar · ٹماٹر",   emoji: "🍅", mealdb: "tomato",     spoon: "tomato" },
+  { id: "onion",      name: "Onion",      urdu: "Pyaaz · پیاز",      emoji: "🧅", mealdb: "onion",      spoon: "onion" },
+  { id: "cauliflower",name: "Cauliflower",urdu: "Gobhi · گوبھی",     emoji: "🥦", mealdb: "cauliflower",spoon: "cauliflower" },
+  { id: "okra",       name: "Okra",       urdu: "Bhindi · بھنڈی",    emoji: "🥒", mealdb: "okra",       spoon: "okra" },
+  { id: "carrot",     name: "Carrot",     urdu: "Gaajar · گاجر",     emoji: "🥕", mealdb: "carrot",     spoon: "carrot" },
+  { id: "capsicum",   name: "Capsicum",   urdu: "Shimla Mirch · شملہ مرچ", emoji: "🫑", mealdb: "pepper", spoon: "bell pepper" },
+  { id: "brinjal",    name: "Brinjal",    urdu: "Baingan · بینگن",    emoji: "🍆", mealdb: "eggplant",   spoon: "eggplant" },
+];
+
+// ---------- DOM ----------
+const $ = (id) => document.getElementById(id);
+const dropZone = $("dropZone"), fileInput = $("fileInput"), cameraInput = $("cameraInput");
+const previewImg = $("previewImg"), dropEmpty = $("dropEmpty");
+const detectBtn = $("detectBtn"), resetBtn = $("resetBtn");
+const resultEmpty = $("resultEmpty"), resultLoading = $("resultLoading"), resultBody = $("resultBody");
+const recipesGrid = $("recipesGrid"), recipesLoading = $("recipesLoading"), recipesEmpty = $("recipesEmpty");
+
+// ---------- STATE ----------
+let model = null;          // Teachable Machine model (null = demo mode)
+let modelReady = false;
+let uploadedImage = null;  // HTMLImageElement of uploaded photo
+let currentVeggie = null;
+
+// ---------- INIT ----------
+init();
+
+async function init() {
+  populateManualSelect();
+  buildChips();
+  wireUploadEvents();
+  await loadModel(); // tries model/ folder; falls back to demo mode silently
+}
+
+// ---------- 1) LOAD TEACHABLE MACHINE MODEL ----------
+async function loadModel() {
+  try {
+    const res = await fetch(MODEL_URL, { method: "HEAD" });
+    if (!res.ok) throw new Error("model.json not found");
+    model = await tmImage.load(MODEL_URL, MODEL_METADATA_URL);
+    modelReady = true;
+    console.log("✅ Teachable Machine model loaded. Classes:", model.getTotalClasses());
+  } catch (err) {
+    modelReady = false;
+    $("modelBanner").classList.remove("hidden");
+    console.warn("Demo mode — no model in model/ folder yet. See model/README.md");
+  }
+}
+
+// ---------- 2) UPLOAD / DRAG-DROP / CAMERA ----------
+function wireUploadEvents() {
+  $("browseBtn").addEventListener("click", (e) => { e.stopPropagation(); fileInput.click(); });
+  $("cameraBtn").addEventListener("click", (e) => { e.stopPropagation(); cameraInput.click(); });
+  dropZone.addEventListener("click", () => fileInput.click());
+  dropZone.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") fileInput.click(); });
+  fileInput.addEventListener("change", (e) => handleFile(e.target.files[0]));
+  cameraInput.addEventListener("change", (e) => handleFile(e.target.files[0]));
+
+  ["dragenter", "dragover"].forEach((ev) =>
+    dropZone.addEventListener(ev, (e) => { e.preventDefault(); dropZone.classList.add("drag-over"); }));
+  ["dragleave", "drop"].forEach((ev) =>
+    dropZone.addEventListener(ev, (e) => { e.preventDefault(); dropZone.classList.remove("drag-over"); }));
+  dropZone.addEventListener("drop", (e) => handleFile(e.dataTransfer.files[0]));
+
+  detectBtn.addEventListener("click", runDetection);
+  resetBtn.addEventListener("click", resetAll);
+  $("getRecipesBtn").addEventListener("click", () => currentVeggie && fetchRecipes(currentVeggie));
+  $("manualBtn").addEventListener("click", () => {
+    const veg = VEGGIES.find((v) => v.id === $("manualSelect").value);
+    if (!veg) return alert("Please select a vegetable first.");
+    showResult(veg, 100, []);
+    currentVeggie = veg;
+    fetchRecipes(veg);
+  });
+}
+
+function handleFile(file) {
+  if (!file || !file.type.startsWith("image/")) return alert("Please upload an image file (JPG/PNG).");
+  const reader = new FileReader();
+  reader.onload = (e) => {
+    previewImg.src = e.target.result;
+    previewImg.classList.remove("hidden");
+    dropEmpty.classList.add("hidden");
+    uploadedImage = new Image();
+    uploadedImage.src = e.target.result;
+    detectBtn.disabled = false;
+    resetBtn.disabled = false;
+    document.getElementById("upload").scrollIntoView({ behavior: "smooth", block: "center" });
+  };
+  reader.readAsDataURL(file);
+}
+
+function resetAll() {
+  previewImg.src = "";
+  previewImg.classList.add("hidden");
+  dropEmpty.classList.remove("hidden");
+  fileInput.value = ""; cameraInput.value = "";
+  detectBtn.disabled = true; resetBtn.disabled = true;
+  uploadedImage = null; currentVeggie = null;
+  resultBody.classList.add("hidden");
+  resultLoading.classList.add("hidden");
+  resultEmpty.classList.remove("hidden");
+  recipesGrid.innerHTML = "";
+  $("recipesTitle").textContent = "🍽️ Recipes";
+  $("recipesSub").textContent = "Detect a vegetable above and recipes will appear here.";
+}
+
+// ---------- 3) AI DETECTION ----------
+async function runDetection() {
+  if (!uploadedImage) return;
+  resultEmpty.classList.add("hidden");
+  resultBody.classList.add("hidden");
+  resultLoading.classList.remove("hidden");
+
+  // Demo mode: no trained model yet — ask user to pick manually
+  if (!modelReady) {
+    resultLoading.classList.add("hidden");
+    resultEmpty.classList.remove("hidden");
+    alert("AI model is not trained yet!\n\nTrain it in Teachable Machine and put the files in the model/ folder (see model/README.md).\n\nFor now, pick the vegetable manually from the dropdown below.");
+    $("manualSelect").focus();
+    return;
+  }
+
+  try {
+    const predictions = await model.predict(uploadedImage);
+    const sorted = [...predictions].sort((a, b) => b.probability - a.probability);
+    const top = sorted[0];
+    const veg = VEGGIES.find((v) => v.id.toLowerCase() === top.className.toLowerCase().trim())
+             || VEGGIES.find((v) => top.className.toLowerCase().includes(v.id));
+    resultLoading.classList.add("hidden");
+    if (!veg) return alert("Sorry, I could not recognise this vegetable. Try a clearer photo.");
+    currentVeggie = veg;
+    showResult(veg, Math.round(top.probability * 100),
+      sorted.slice(0, 3).map((p) => ({ name: p.className, pct: Math.round(p.probability * 100) })));
+  } catch (err) {
+    resultLoading.classList.add("hidden");
+    resultEmpty.classList.remove("hidden");
+    alert("Detection failed. Please try again with another photo.");
+    console.error(err);
+  }
+}
+
+function showResult(veg, confidence, top3) {
+  resultEmpty.classList.add("hidden");
+  resultLoading.classList.add("hidden");
+  resultBody.classList.remove("hidden");
+  $("resultEmoji").textContent = veg.emoji;
+  $("resultName").textContent = veg.name;
+  $("resultUrdu").textContent = veg.urdu;
+  $("confidenceValue").textContent = confidence + "%";
+  requestAnimationFrame(() => { $("confidenceFill").style.width = confidence + "%"; });
+  $("topPredictions").innerHTML = top3.length
+    ? top3.map((p) => `
+        <div class="pred-row">
+          <span class="pred-name">${escapeHtml(p.name)}</span>
+          <span class="pred-bar"><span class="pred-fill" style="display:block;width:${p.pct}%"></span></span>
+          <span class="pred-pct">${p.pct}%</span>
+        </div>`).join("")
+    : "";
+}
+
+// ---------- 4) RECIPES FROM FREE API ----------
+async function fetchRecipes(veg) {
+  $("recipesTitle").textContent = `🍽️ ${veg.emoji} ${veg.name} Recipes`;
+  $("recipesSub").textContent = `Fresh ideas to cook with ${veg.name.toLowerCase()} (${veg.urdu}).`;
+  recipesGrid.innerHTML = "";
+  recipesEmpty.classList.add("hidden");
+  recipesLoading.classList.remove("hidden");
+  document.getElementById("recipes").scrollIntoView({ behavior: "smooth" });
+
+  try {
+    const recipes = SPOONACULAR_API_KEY
+      ? await fetchFromSpoonacular(veg)
+      : await fetchFromMealDB(veg);
+    recipesLoading.classList.add("hidden");
+    if (!recipes.length) return recipesEmpty.classList.remove("hidden");
+    renderRecipes(recipes);
+  } catch (err) {
+    console.error(err);
+    recipesLoading.classList.add("hidden");
+    // If Spoonacular fails (e.g. quota), fall back to TheMealDB automatically
+    if (SPOONACULAR_API_KEY) {
+      try {
+        const recipes = await fetchFromMealDB(veg);
+        if (recipes.length) return renderRecipes(recipes);
+      } catch (_) { /* fall through */ }
+    }
+    recipesEmpty.classList.remove("hidden");
+  }
+}
+
+// --- Option A: Spoonacular (free tier) ---
+async function fetchFromSpoonacular(veg) {
+  const url = `https://api.spoonacular.com/recipes/complexSearch?query=${encodeURIComponent(veg.spoon)}&number=6&addRecipeInformation=true&apiKey=${SPOONACULAR_API_KEY}`;
+  const res = await fetch(url);
+  if (!res.ok) throw new Error("Spoonacular error: " + res.status);
+  const data = await res.json();
+  return (data.results || []).map((r) => ({
+    title: r.title,
+    image: r.image,
+    category: r.dishTypes?.[0] || "Main course",
+    area: r.cuisines?.[0] || "International",
+    time: r.readyInMinutes ? `${r.readyInMinutes} min` : "—",
+    ingredients: (r.extendedIngredients || []).map((i) => i.original),
+    instructions: r.instructions || r.summary?.replace(/<[^>]*>/g, "") || "See full recipe on the source site.",
+    source: r.sourceUrl || r.spoonacularSourceUrl || "#",
+  }));
+}
+
+// --- Option B: TheMealDB (100% free, no key) ---
+async function fetchFromMealDB(veg) {
+  const listRes = await fetch(`https://www.themealdb.com/api/json/v1/1/filter.php?i=${encodeURIComponent(veg.mealdb)}`);
+  const list = await listRes.json();
+  const meals = (list.meals || []).slice(0, 6);
+  const details = await Promise.all(
+    meals.map(async (m) => {
+      const r = await fetch(`https://www.themealdb.com/api/json/v1/1/lookup.php?i=${m.idMeal}`);
+      const d = await r.json();
+      return d.meals?.[0];
+    })
+  );
+  return details.filter(Boolean).map((m) => ({
+    title: m.strMeal,
+    image: m.strMealThumb,
+    category: m.strCategory || "Main course",
+    area: m.strArea || "International",
+    time: "—",
+    ingredients: collectMealDBIngredients(m),
+    instructions: m.strInstructions || "See full recipe on the source site.",
+    source: m.strSource || `https://www.themealdb.com/meal/${m.idMeal}`,
+  }));
+}
+
+function collectMealDBIngredients(meal) {
+  const out = [];
+  for (let i = 1; i <= 20; i++) {
+    const ing = meal[`strIngredient${i}`];
+    const qty = meal[`strMeasure${i}`];
+    if (ing && ing.trim()) out.push(qty && qty.trim() ? `${ing.trim()} — ${qty.trim()}` : ing.trim());
+  }
+  return out;
+}
+
+// ---------- 5) RENDER RECIPES + MODAL ----------
+function renderRecipes(recipes) {
+  recipesGrid.innerHTML = recipes.map((r, i) => `
+    <article class="recipe-card" data-index="${i}" style="animation-delay:${i * 0.08}s">
+      <img src="${r.image}" alt="${escapeHtml(r.title)}" loading="lazy" />
+      <div class="recipe-body">
+        <h3>${escapeHtml(r.title)}</h3>
+        <div class="recipe-tags">
+          <span class="tag">${escapeHtml(r.category)}</span>
+          <span class="tag amber">${escapeHtml(r.area)}</span>
+        </div>
+        <p class="recipe-meta">⏱ ${r.time} &nbsp;·&nbsp; 🛒 ${r.ingredients.length} ingredients</p>
+        <span class="recipe-link">View full recipe →</span>
+      </div>
+    </article>`).join("");
+  recipesGrid.querySelectorAll(".recipe-card").forEach((card) =>
+    card.addEventListener("click", () => openModal(recipes[+card.dataset.index])));
+}
+
+function openModal(r) {
+  $("modalImg").src = r.image;
+  $("modalTitle").textContent = r.title;
+  $("modalMeta").textContent = `${r.category} · ${r.area} · ⏱ ${r.time}`;
+  $("modalIngredients").innerHTML = r.ingredients.map((i) => `<li>${escapeHtml(i)}</li>`).join("") || "<li>No ingredient list available.</li>";
+  $("modalInstructions").textContent = r.instructions;
+  const src = $("modalSource");
+  src.href = r.source;
+  src.style.display = r.source === "#" ? "none" : "inline-flex";
+  $("recipeModal").classList.remove("hidden");
+  document.body.style.overflow = "hidden";
+}
+function closeModal() {
+  $("recipeModal").classList.add("hidden");
+  document.body.style.overflow = "";
+}
+$("modalClose").addEventListener("click", closeModal);
+$("modalBackdrop").addEventListener("click", closeModal);
+document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeModal(); });
+
+// ---------- HELPERS ----------
+function populateManualSelect() {
+  $("manualSelect").innerHTML =
+    `<option value="">— Select vegetable —</option>` +
+    VEGGIES.map((v) => `<option value="${v.id}">${v.emoji} ${v.name} (${v.urdu})</option>`).join("");
+}
+
+function buildChips() {
+  $("veggieChips").innerHTML = VEGGIES.map((v) =>
+    `<button class="chip" data-veg="${v.id}">${v.emoji} ${v.name}</button>`).join("");
+  document.querySelectorAll("#veggieChips .chip").forEach((chip) =>
+    chip.addEventListener("click", () => {
+      const veg = VEGGIES.find((v) => v.id === chip.dataset.veg);
+      currentVeggie = veg;
+      showResult(veg, 100, []);
+      fetchRecipes(veg);
+    }));
+}
+
+function escapeHtml(s) {
+  return String(s ?? "").replace(/[&<>"']/g, (c) => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
+  }[c]));
+}

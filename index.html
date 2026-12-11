@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>VeggieLens — Snap a Vegetable, Get Recipes | AI Project</title>
+  <meta name="description" content="Upload a photo of any vegetable and let AI identify it and suggest delicious recipes. Built with HTML, CSS, JavaScript & Teachable Machine." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Fraunces:opsz,wght@9..144,600;9..144,700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🥕</text></svg>" />
+</head>
+<body>
+  <!-- ============ NAVBAR ============ -->
+  <header class="nav">
+    <div class="nav-inner">
+      <a class="logo" href="#">
+        <span class="logo-mark">🥕</span>
+        <span class="logo-text">Veggie<span>Lens</span></span>
+      </a>
+      <nav class="nav-links">
+        <a href="#how">How it works</a>
+        <a href="#upload">Try it</a>
+        <a href="#recipes">Recipes</a>
+      </nav>
+      <span class="nav-badge">✦ AI Final Project</span>
+    </div>
+  </header>
+
+  <!-- ============ HERO ============ -->
+  <section class="hero">
+    <div class="hero-glow glow-1"></div>
+    <div class="hero-glow glow-2"></div>
+    <div class="hero-inner">
+      <p class="hero-eyebrow">🤖 Powered by Teachable Machine &amp; TensorFlow.js</p>
+      <h1>Snap a vegetable.<br /><em>Get recipes instantly.</em></h1>
+      <p class="hero-sub">
+        Upload a photo of any sabzi — aloo, tamatar, bhindi, gobhi — and our AI
+        identifies it, then finds delicious recipes made with it. No typing, no searching.
+      </p>
+      <div class="hero-cta">
+        <a href="#upload" class="btn btn-primary">📸 Upload a Photo</a>
+        <a href="#how" class="btn btn-ghost">See how it works ↓</a>
+      </div>
+      <div class="hero-stats">
+        <div class="stat"><strong>8</strong><span>Vegetables<br />recognized</span></div>
+        <div class="stat"><strong>100%</strong><span>Free recipe<br />API</span></div>
+        <div class="stat"><strong>~2 sec</strong><span>AI detection<br />in browser</span></div>
+      </div>
+    </div>
+    <div class="hero-veggies" aria-hidden="true">
+      <span>🥔</span><span>🍅</span><span>🧅</span><span>🥦</span><span>🥕</span><span>🍆</span><span>🌶️</span><span>🥒</span>
+    </div>
+  </section>
+
+  <!-- ============ UPLOAD / DETECT ============ -->
+  <main id="upload" class="section">
+    <div class="section-head">
+      <h2>Try the AI Detector</h2>
+      <p>Drop a photo below — the model runs entirely in your browser.</p>
+    </div>
+
+    <div id="modelBanner" class="banner hidden">
+      <span>⚠️</span>
+      <p><strong>Demo mode:</strong> AI model not found in <code>model/</code> folder yet.
+      Train it in Teachable Machine (see <code>model/README.md</code>) — meanwhile, pick a vegetable manually below and recipes will still work.</p>
+    </div>
+
+    <div class="detector">
+      <!-- Upload card -->
+      <div class="card upload-card">
+        <div id="dropZone" class="drop-zone" tabindex="0" role="button" aria-label="Upload vegetable photo">
+          <div id="dropEmpty" class="drop-empty">
+            <div class="drop-icon">📷</div>
+            <p class="drop-title">Drag &amp; drop your photo here</p>
+            <p class="drop-sub">or</p>
+            <button type="button" class="btn btn-primary btn-sm" id="browseBtn">Choose from Gallery</button>
+            <button type="button" class="btn btn-ghost btn-sm" id="cameraBtn">📸 Use Camera</button>
+            <p class="drop-hint">JPG / PNG — clear photo, good light, one vegetable</p>
+          </div>
+          <img id="previewImg" class="preview-img hidden" alt="Uploaded vegetable preview" />
+          <input type="file" id="fileInput" accept="image/*" hidden />
+          <input type="file" id="cameraInput" accept="image/*" capture="environment" hidden />
+        </div>
+        <div class="upload-actions">
+          <button id="detectBtn" class="btn btn-primary" disabled>✨ Identify Vegetable</button>
+          <button id="resetBtn" class="btn btn-ghost" disabled>↺ Clear</button>
+        </div>
+
+        <!-- Manual fallback -->
+        <div class="manual">
+          <label for="manualSelect">Or pick the vegetable yourself:</label>
+          <div class="manual-row">
+            <select id="manualSelect">
+              <option value="">— Select vegetable —</option>
+            </select>
+            <button id="manualBtn" class="btn btn-dark btn-sm">Get Recipes →</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Result card -->
+      <div class="card result-card">
+        <h3>🔍 Detection Result</h3>
+        <div id="resultEmpty" class="result-empty">
+          <div class="result-empty-icon">🥗</div>
+          <p>Upload a photo and press <strong>Identify Vegetable</strong>.<br />The AI result and confidence will appear here.</p>
+        </div>
+        <div id="resultLoading" class="result-loading hidden">
+          <div class="spinner"></div>
+          <p>AI is looking at your photo…</p>
+        </div>
+        <div id="resultBody" class="result-body hidden">
+          <div class="result-veg">
+            <span id="resultEmoji" class="result-emoji">🥔</span>
+            <div>
+              <p class="result-label">Detected vegetable</p>
+              <h4 id="resultName">Potato</h4>
+              <p id="resultUrdu" class="result-urdu">Aloo · آلو</p>
+            </div>
+          </div>
+          <div class="confidence">
+            <div class="confidence-head"><span>Confidence</span><strong id="confidenceValue">0%</strong></div>
+            <div class="confidence-bar"><div id="confidenceFill" class="confidence-fill"></div></div>
+          </div>
+          <div id="topPredictions" class="top-predictions"></div>
+          <button id="getRecipesBtn" class="btn btn-primary btn-block">🍽️ Show Recipes for this Vegetable</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Quick chips -->
+    <div class="chips">
+      <span class="chips-label">Popular right now:</span>
+      <div id="veggieChips" class="chips-row"></div>
+    </div>
+
+    <!-- ============ RECIPES ============ -->
+    <div id="recipes" class="recipes-section">
+      <div class="section-head">
+        <h2 id="recipesTitle">🍽️ Recipes</h2>
+        <p id="recipesSub">Detect a vegetable above and recipes will appear here.</p>
+      </div>
+      <div id="recipesGrid" class="recipes-grid"></div>
+      <div id="recipesLoading" class="recipes-loading hidden">
+        <div class="spinner"></div>
+        <p>Finding tasty recipes…</p>
+      </div>
+      <div id="recipesEmpty" class="recipes-empty hidden">
+        <p>😕 No recipes found for this vegetable. Try another one!</p>
+      </div>
+    </div>
+  </main>
+
+  <!-- ============ HOW IT WORKS ============ -->
+  <section id="how" class="section how">
+    <div class="section-head">
+      <h2>How it works</h2>
+      <p>Three simple steps — from photo to plate.</p>
+    </div>
+    <div class="steps">
+      <div class="step">
+        <span class="step-num">1</span>
+        <div class="step-icon">📸</div>
+        <h3>Upload a photo</h3>
+        <p>Take or upload a clear photo of any vegetable from your kitchen.</p>
+      </div>
+      <div class="step-arrow">→</div>
+      <div class="step">
+        <span class="step-num">2</span>
+        <div class="step-icon">🧠</div>
+        <h3>AI identifies it</h3>
+        <p>A Teachable Machine image-classification model (TensorFlow.js) runs in your browser and names the vegetable with a confidence score.</p>
+      </div>
+      <div class="step-arrow">→</div>
+      <div class="step">
+        <span class="step-num">3</span>
+        <div class="step-icon">🍲</div>
+        <h3>Recipes appear</h3>
+        <p>The detected ingredient is sent to a free recipe API (Spoonacular / TheMealDB) which returns recipes, ingredients and cooking steps.</p>
+      </div>
+    </div>
+    <div class="tech-stack">
+      <span class="tech-label">Built with:</span>
+      <span class="tech-pill">HTML5</span>
+      <span class="tech-pill">CSS3</span>
+      <span class="tech-pill">JavaScript</span>
+      <span class="tech-pill">TensorFlow.js</span>
+      <span class="tech-pill">Teachable Machine</span>
+      <span class="tech-pill">Spoonacular API</span>
+      <span class="tech-pill">TheMealDB API</span>
+    </div>
+  </section>
+
+  <!-- ============ RECIPE MODAL ============ -->
+  <div id="recipeModal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-backdrop" id="modalBackdrop"></div>
+    <div class="modal-box">
+      <button id="modalClose" class="modal-close" aria-label="Close">✕</button>
+      <img id="modalImg" class="modal-img" alt="Recipe photo" />
+      <div class="modal-content">
+        <h3 id="modalTitle"></h3>
+        <p id="modalMeta" class="modal-meta"></p>
+        <h4>🛒 Ingredients</h4>
+        <ul id="modalIngredients" class="modal-ingredients"></ul>
+        <h4>👩‍🍳 Instructions</h4>
+        <p id="modalInstructions" class="modal-instructions"></p>
+        <a id="modalSource" class="btn btn-primary btn-sm" href="#" target="_blank" rel="noopener">View full recipe ↗</a>
+      </div>
+    </div>
+  </div>
+
+  <footer class="footer">
+    <p><strong>VeggieLens</strong> — AI Final Project · HTML, CSS, JavaScript, Teachable Machine &amp; free Recipe APIs</p>
+    <p class="footer-sub">Recipes: TheMealDB (free, no key) with optional Spoonacular (free tier). Model runs 100% in your browser — photos are never uploaded to a server.</p>
+  </footer>
+
+  <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.17.0/dist/tf.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@teachablemachine/image@0.8/dist/teachablemachine-image.min.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
