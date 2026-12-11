@@ -24,11 +24,8 @@
         <span class="logo-text">Veggie<span>Lens</span></span>
       </a>
       <nav class="nav-links" aria-label="Main navigation">
-        <a href="#how">How it works</a>
         <a href="#vegetables">Vegetables</a>
-        <a href="#recipes">Recipes</a>
       </nav>
-      <a href="#upload" class="btn btn-primary btn-sm nav-cta">Try it free</a>
     </div>
   </header>
 
@@ -47,7 +44,7 @@
         <p class="hero-sub">Upload a photo of any sabzi — aloo, tamatar, bhindi, gobhi — and our AI identifies it in seconds, then finds delicious recipes made with it. No typing. No searching. No sign-up.</p>
         <div class="hero-cta">
           <a href="#upload" class="btn btn-primary">📸 Upload a Photo</a>
-          <a href="#how" class="btn btn-ghost-light">See how it works ↓</a>
+          <a href="#vegetables" class="btn btn-ghost-light">Browse vegetables ↓</a>
         </div>
         <div class="hero-stats">
           <div class="stat"><strong><span class="counter" data-count="22">0</span></strong><span>Vegetables<br />recognized</span></div>
@@ -99,37 +96,8 @@
     </div>
   </section>
 
-  <!-- ============ HOW IT WORKS ============ -->
+  <!-- ============ DETECTOR ============ -->
   <main>
-    <section id="how" class="section reveal">
-      <div class="section-head">
-        <p class="section-eyebrow">Simple by design</p>
-        <h2>From photo to plate in three steps</h2>
-        <p>No accounts, no servers, no waiting. Everything happens right in your browser.</p>
-      </div>
-      <div class="steps">
-        <article class="step">
-          <span class="step-num">01</span>
-          <div class="step-icon" aria-hidden="true">📸</div>
-          <h3>Upload a photo</h3>
-          <p>Take or upload a clear photo of any vegetable from your kitchen — gallery, drag &amp; drop, or camera.</p>
-        </article>
-        <article class="step">
-          <span class="step-num">02</span>
-          <div class="step-icon" aria-hidden="true">🧠</div>
-          <h3>AI identifies it</h3>
-          <p>A Teachable Machine image-classification model trained on 22 vegetables runs in your browser and names it — with a confidence score.</p>
-        </article>
-        <article class="step">
-          <span class="step-num">03</span>
-          <div class="step-icon" aria-hidden="true">🍲</div>
-          <h3>Recipes appear</h3>
-          <p>The detected ingredient is sent to a free recipe API, which returns recipes with ingredients and step-by-step cooking instructions.</p>
-        </article>
-      </div>
-    </section>
-
-    <!-- ============ DETECTOR ============ -->
     <section id="upload" class="section detector-section reveal">
       <div class="section-head">
         <p class="section-eyebrow">Try it live</p>
@@ -215,6 +183,23 @@
         <span class="chips-label">Popular right now:</span>
         <div id="veggieChips" class="chips-row"></div>
       </div>
+
+      <!-- Recipes appear here, right under the detector -->
+      <div class="recipes-block" id="recipes">
+        <div class="section-head">
+          <p class="section-eyebrow">Fresh from the kitchen</p>
+          <h2 id="recipesTitle">🍽️ Recipes</h2>
+          <p id="recipesSub">Detect a vegetable above and recipes will appear here.</p>
+        </div>
+        <div id="recipesGrid" class="recipes-grid"></div>
+        <div id="recipesLoading" class="recipes-loading hidden">
+          <div class="spinner" aria-hidden="true"></div>
+          <p>Finding tasty recipes…</p>
+        </div>
+        <div id="recipesEmpty" class="recipes-empty hidden">
+          <p>😕 No recipes found for this vegetable in the free API. Try another one — or add a free Spoonacular key in <code>app.js</code> to unlock more recipes.</p>
+        </div>
+      </div>
     </section>
 
     <!-- ============ VEGETABLES GRID ============ -->
@@ -225,23 +210,6 @@
         <p>Tap any vegetable to instantly see recipes made with it.</p>
       </div>
       <div id="veggieGrid" class="veggie-grid"></div>
-    </section>
-
-    <!-- ============ RECIPES ============ -->
-    <section id="recipes" class="section recipes-section reveal">
-      <div class="section-head">
-        <p class="section-eyebrow">Fresh from the kitchen</p>
-        <h2 id="recipesTitle">🍽️ Recipes</h2>
-        <p id="recipesSub">Detect a vegetable above and recipes will appear here.</p>
-      </div>
-      <div id="recipesGrid" class="recipes-grid"></div>
-      <div id="recipesLoading" class="recipes-loading hidden">
-        <div class="spinner" aria-hidden="true"></div>
-        <p>Finding tasty recipes…</p>
-      </div>
-      <div id="recipesEmpty" class="recipes-empty hidden">
-        <p>😕 No recipes found for this vegetable in the free API. Try another one — or add a free Spoonacular key in <code>app.js</code> to unlock more recipes.</p>
-      </div>
     </section>
 
     <!-- ============ WHY / FEATURES ============ -->

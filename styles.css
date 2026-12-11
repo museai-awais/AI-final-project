@@ -373,9 +373,9 @@ img { max-width: 100%; display: block; }
 .veggie-card strong { display: block; font-size: 15px; color: var(--navy); }
 .veggie-card span { font-size: 12.5px; color: var(--muted); font-weight: 600; }
 
-/* ---------- Recipes ---------- */
-.recipes-section { background: var(--bg-soft); max-width: none; }
-.recipes-section .section-head, .recipes-section .recipes-grid, .recipes-section .recipes-loading, .recipes-section .recipes-empty { max-width: 1180px; margin-left: auto; margin-right: auto; }
+/* ---------- Recipes (inside the detector section) ---------- */
+.recipes-block { margin-top: 56px; }
+.recipes-block .section-head { margin-bottom: 36px; }
 .recipes-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 22px; }
 .recipe-card {
   background: #fff; border: 1px solid var(--line); border-radius: var(--radius);
